@@ -7,17 +7,18 @@ button{background:light-dark(#17694a,#6fcfa4);color:light-dark(#fff,#10231a);bor
 <body><form id="g"><label for="s">Şifre</label><input id="s" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" autofocus><button id="b">Aç</button><p id="h" role="status"></p></form>
 <script>(()=>{
 const el=i=>document.getElementById(i),h=el('h'),b=el('b');
-const indir=fetch('veri.bin',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});indir.catch(()=>{});
+const al=ad=>fetch(ad,{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});
+const indir=al('veri.bin');indir.catch(()=>{});
+async function coz(b,sifre){ // ilk 16 bayt tuz, sonraki 12 bayt iv, kalanı AES-GCM ile şifreli gzip
+ const v=new Uint8Array(b),a=await crypto.subtle.importKey('raw',new TextEncoder().encode(sifre),'PBKDF2',false,['deriveKey']);
+ const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:v.slice(0,16),iterations:600000},a,{name:'AES-GCM',length:256},false,['decrypt']);
+ const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:v.slice(16,28)},k,v.slice(28));
+ return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}
 async function ac(sifre,sessiz){
  let v;b.disabled=true;h.textContent=sessiz?'':'Açılıyor…';
- try{v=new Uint8Array(await indir)}catch{h.textContent='Dosya indirilemedi. Sayfayı yenile.';b.disabled=false;return}
- try{ // ilk 16 bayt tuz, sonraki 12 bayt iv, kalanı AES-GCM
-  const a=await crypto.subtle.importKey('raw',new TextEncoder().encode(sifre),'PBKDF2',false,['deriveKey']);
-  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:v.slice(0,16),iterations:600000},a,{name:'AES-GCM',length:256},false,['decrypt']);
-  const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:v.slice(16,28)},k,v.slice(28));
-  const j=await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
-  try{sessionStorage.setItem('s',sifre)}catch{}
-  window.VERI=j;document.open();document.write(j.html);document.close();
+ try{v=await indir}catch{h.textContent='Dosya indirilemedi. Sayfayı yenile.';b.disabled=false;return}
+ try{const j=await coz(v,sifre);try{sessionStorage.setItem('s',sifre)}catch{}
+  j.ac=async ad=>coz(await al(ad),sifre);window.VERI=j;document.open();document.write(j.html);document.close();
  }catch(x){try{sessionStorage.removeItem('s')}catch{}h.textContent=sessiz?'':'Şifre yanlış.';b.disabled=false;el('s').select()}}
 el('g').onsubmit=x=>{x.preventDefault();const s=el('s').value.trim();if(s)ac(s)};
 let e;try{e=sessionStorage.getItem('s')}catch{}if(e)ac(e,true);
